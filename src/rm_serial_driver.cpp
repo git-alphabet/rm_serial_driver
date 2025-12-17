@@ -30,7 +30,7 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   serial_driver_{new drivers::serial_driver::SerialDriver(*owned_ctx_)}
 {
   RCLCPP_INFO(get_logger(), "Start RMSerialDriver!");
-
+  
   getParams();
 
   // TF broadcaster
@@ -102,8 +102,10 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
       }
     });
 
+  // subscribe to cmd_vel topic; default is relative "cmd_vel" so namespace works
   nav_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
-    "/cmd_vel", rclcpp::SensorDataQoS(),
+    this->declare_parameter<std::string>("cmd_vel_topic", "cmd_vel"),
+    rclcpp::SensorDataQoS(),
     std::bind(&RMSerialDriver::sendNavData, this, std::placeholders::_1));  
 
 
