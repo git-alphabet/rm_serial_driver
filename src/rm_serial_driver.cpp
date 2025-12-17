@@ -36,7 +36,7 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   const bool enable_receive = this->declare_parameter<bool>("enable_receive", true);
   const bool enable_aim = this->declare_parameter<bool>("enable_aim", true);
   const bool enable_nav = this->declare_parameter<bool>("enable_nav", true);
-  const auto cmd_vel_topic = this->declare_parameter<std::string>("cmd_vel_topic", "cmd_vel");
+  const auto cmd_vel_topic = this->declare_parameter<std::string>("cmd_vel_topic", "/red_standard_robot1/cmd_vel");
 
   back_result = 0;
 
