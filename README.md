@@ -2,6 +2,10 @@ rm_serial_driver — 串口驱动节点说明
 
 简要说明：本节点负责与底盘/电控与自瞄控制板通过串口双向通信。它把来自 ROS2 的导航命令（/cmd_vel）或装甲目标信息打包并发送到电控，同时可接收板卡上报的状态包并发布为 ROS 话题。
 
+补充说明（针对“只测导航但缺自瞄消息包”的情况）：
+- 本包支持“可选编译”自瞄/决策相关功能；默认情况下不要求你安装自瞄自定义消息包也能编译通过。
+- `package.xml` 中的条件依赖使用的是 catkin_pkg 的条件语法（你这套环境不支持 `$ENV{VAR}` 这种写法，必须用 `$VAR`）。
+
 主要功能
 - 订阅导航命令并封装为 `SendPacketNav` 发送到电控（支持 CRC16 校验）
 - 订阅目标/时间同步话题并封装为 `SendPacketArmor` 发送（用于自瞄/装甲信息）
@@ -13,9 +17,27 @@ rm_serial_driver — 串口驱动节点说明
 - `flow_control` / `parity` / `stop_bits`：串口控制参数
 - `cmd_vel_topic`：要订阅的速度话题（默认 `cmd_vel`，相对名，支持 namespace）
 - `enable_nav`：是否启用导航发送（默认 `true`）
-- `enable_receive`：是否启用接收线程（默认 `true`，测试导航时可设 `false`）
-- `enable_aim`：是否启用自瞄控制信息发送（默认 `true`）
+- `enable_receive`：是否启用接收线程（代码默认 `true`；但示例 YAML 可改为 `false` 便于只测导航）
+- `enable_aim`：是否启用自瞄控制信息发送（代码默认 `true`；但示例 YAML 可改为 `false` 便于只测导航）
 - `timestamp_offset`：用于将板卡时间戳转换为 ROS 时间的偏移（秒）
+
+编译开关（可选依赖）
+- 默认行为：不启用自瞄/决策的“强依赖”，即使你没装自瞄自定义消息包也能 `colcon build`。
+- 如果你确实要编译/使用自瞄或决策相关接口，请在构建前设置环境变量，让 `package.xml` 把依赖显式打开：
+  - 仅启用自瞄依赖：
+    - `export RM_SERIAL_DRIVER_WITH_AIM=1`
+  - 仅启用决策依赖：
+    - `export RM_SERIAL_DRIVER_WITH_DECISION=1`
+  - 两个都启用：
+    - `export RM_SERIAL_DRIVER_WITH_AIM=1 RM_SERIAL_DRIVER_WITH_DECISION=1`
+- 关闭（恢复默认）：
+  - `unset RM_SERIAL_DRIVER_WITH_AIM RM_SERIAL_DRIVER_WITH_DECISION`
+
+常用构建命令
+- 只编译本包：
+  - `colcon build --packages-select rm_serial_driver --event-handlers console_direct+`
+- 如果你刚改过依赖/环境变量，建议先清理一次缓存（可选）：
+  - `rm -rf build install log`
 
 话题接口
 - 订阅（默认/可参数化）：
