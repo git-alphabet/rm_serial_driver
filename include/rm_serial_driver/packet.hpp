@@ -63,7 +63,7 @@ struct SendPacketArmor
 struct SendPacketNav
 {
   uint8_t header = 0xB5;
-  char mode;
+  char mode = 0;
   float linear_x;
   float linear_y;
   float linear_z;

@@ -48,13 +48,19 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   task_pub_ = this->create_publisher<std_msgs::msg::String>("/task_mode", 10);
   latency_pub_ = this->create_publisher<std_msgs::msg::Float64>("/latency", 10);
   marker_pub_ = this->create_publisher<visualization_msgs::msg::Marker>("/aiming_point", 10);
+
+#if RM_SERIAL_DRIVER_HAS_AIM
   aim_time_info_pub_ =
     this->create_publisher<auto_aim_interfaces::msg::TimeInfo>("/time_info/aim", 10);
+#endif
 
   record_controller_pub_ = this->create_publisher<std_msgs::msg::String>("/record_controller", 10);
 
+
+#if RM_SERIAL_DRIVER_HAS_DECISION
   game_status_pub_ = this->create_publisher<rm_decision_interfaces::msg::GameStatus>("/game_status", 10);
   robot_status_pub_ = this->create_publisher<rm_decision_interfaces::msg::RobotStatus>("/robot_status", 10);
+#endif
   // Detect parameter client
   detector_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "armor_detector");
 
@@ -89,6 +95,8 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   aiming_point_.color.a = 1.0;
   aiming_point_.lifetime = rclcpp::Duration::from_seconds(0.1);
 
+  
+#if RM_SERIAL_DRIVER_HAS_AIM
   if (enable_aim) {
     // Create Subscription
     // aim_sub_ = this->create_subscription<auto_aim_interfaces::msg::Target>(
@@ -113,6 +121,9 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
     aim_sync_->registerCallback(
       std::bind(&RMSerialDriver::sendArmorData, this, std::placeholders::_1, std::placeholders::_2));
   }
+#else
+  (void)enable_aim;
+#endif
 
   if (enable_nav) {
     // subscribe to cmd_vel topic; default is relative "cmd_vel" so namespace works
@@ -219,10 +230,12 @@ void RMSerialDriver::receiveData()
           tf_broadcaster_->sendTransform(t);
 
           // publish time
+#if RM_SERIAL_DRIVER_HAS_AIM
           auto_aim_interfaces::msg::TimeInfo aim_time_info;
           aim_time_info.header = t.header;
           aim_time_info.time = packet.timestamp;
           aim_time_info_pub_->publish(aim_time_info);
+#endif
           
 
           t.header.frame_id = "yaw_link";
@@ -234,6 +247,7 @@ void RMSerialDriver::receiveData()
           tf_broadcaster_->sendTransform(t);
 
 
+#if RM_SERIAL_DRIVER_HAS_DECISION
           game_status.stage_remain_time = packet.stage_remain_time;
           game_status.game_progress = packet.game_progress;
           robot_status.current_hp = packet.current_hp;
@@ -242,6 +256,7 @@ void RMSerialDriver::receiveData()
 
           game_status_pub_->publish(game_status);
           robot_status_pub_->publish(robot_status);
+#endif
 
 
 
@@ -269,6 +284,8 @@ void RMSerialDriver::receiveData()
   }
 }
 
+ 
+#if RM_SERIAL_DRIVER_HAS_AIM
 void RMSerialDriver::sendArmorData(
   const auto_aim_interfaces::msg::Target::ConstSharedPtr msg,
   const auto_aim_interfaces::msg::TimeInfo::ConstSharedPtr time_info)
@@ -318,6 +335,8 @@ void RMSerialDriver::sendArmorData(
     reopenPort();
   }
 }
+
+#endif
 
 void RMSerialDriver::sendNavData(geometry_msgs::msg::Twist msg)
 {

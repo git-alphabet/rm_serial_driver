@@ -5,8 +5,6 @@
 #ifndef RM_SERIAL_DRIVER__RM_SERIAL_DRIVER_HPP_
 #define RM_SERIAL_DRIVER__RM_SERIAL_DRIVER_HPP_
 
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
 #include <tf2_ros/transform_broadcaster.h>
 
 #include <geometry_msgs/msg/transform_stamped.hpp>
@@ -30,10 +28,26 @@
 #include <thread>
 #include <vector>
 
+#ifndef RM_SERIAL_DRIVER_HAS_AIM
+#define RM_SERIAL_DRIVER_HAS_AIM 0
+#endif
+
+#ifndef RM_SERIAL_DRIVER_HAS_DECISION
+#define RM_SERIAL_DRIVER_HAS_DECISION 0
+#endif
+
+#if RM_SERIAL_DRIVER_HAS_AIM
+#include <message_filters/subscriber.h>
+#include <message_filters/sync_policies/approximate_time.h>
+
 #include "auto_aim_interfaces/msg/target.hpp"
 #include "auto_aim_interfaces/msg/time_info.hpp"
+#endif
+
+#if RM_SERIAL_DRIVER_HAS_DECISION
 #include "rm_decision_interfaces/msg/game_status.hpp"
 #include "rm_decision_interfaces/msg/robot_status.hpp"
+#endif
 
 
 namespace rm_serial_driver
@@ -52,9 +66,12 @@ private:
 
   // void sendArmorData(const auto_aim_interfaces::msg::Target::ConstSharedPtr msg);
 
+  
+#if RM_SERIAL_DRIVER_HAS_AIM
   void sendArmorData(
     const auto_aim_interfaces::msg::Target::ConstSharedPtr,
     const auto_aim_interfaces::msg::TimeInfo::ConstSharedPtr time_info);
+#endif
 
   void sendNavData(geometry_msgs::msg::Twist msg);
 
@@ -95,18 +112,24 @@ private:
 
   //rclcpp::Subscription<auto_aim_interfaces::msg::Target>::SharedPtr aim_sub_;
 
+  
+#if RM_SERIAL_DRIVER_HAS_AIM
   message_filters::Subscriber<auto_aim_interfaces::msg::Target> aim_sub_;
   message_filters::Subscriber<auto_aim_interfaces::msg::TimeInfo> aim_time_info_sub_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr assist_camera_sub_;
+#endif
   rclcpp::Subscription<geometry_msgs::msg::Twist>::SharedPtr nav_sub_;
   
   uint8_t back_result;
 
+
+#if RM_SERIAL_DRIVER_HAS_AIM
   typedef message_filters::sync_policies::ApproximateTime<
     auto_aim_interfaces::msg::Target, auto_aim_interfaces::msg::TimeInfo>
     aim_syncpolicy;
   typedef message_filters::Synchronizer<aim_syncpolicy> AimSync;
   std::shared_ptr<AimSync> aim_sync_;
+#endif
 
 
   uint16_t my_hp;
@@ -122,14 +145,23 @@ private:
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr task_pub_;
 
   // Time message
+
+#if RM_SERIAL_DRIVER_HAS_AIM
   rclcpp::Publisher<auto_aim_interfaces::msg::TimeInfo>::SharedPtr aim_time_info_pub_;
+#endif
+
+#if RM_SERIAL_DRIVER_HAS_DECISION
   rclcpp::Publisher<rm_decision_interfaces::msg::GameStatus>::SharedPtr game_status_pub_;
   rclcpp::Publisher<rm_decision_interfaces::msg::RobotStatus>::SharedPtr robot_status_pub_;
+#endif
 
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr record_controller_pub_;
 
+
+#if RM_SERIAL_DRIVER_HAS_DECISION
   rm_decision_interfaces::msg::GameStatus game_status;
   rm_decision_interfaces::msg::RobotStatus robot_status;
+#endif
 };
 }  // namespace rm_serial_driver
 

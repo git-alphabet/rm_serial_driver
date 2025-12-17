@@ -17,9 +17,31 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 #######################
 
 find_package(ament_cmake_auto REQUIRED)
-find_package(rm_decision_interfaces REQUIRED)
-ament_auto_find_build_dependencies()
-find_package(nav_msgs REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(rclcpp_components REQUIRED)
+find_package(serial_driver REQUIRED)
+find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
+find_package(std_srvs REQUIRED)
+find_package(tf2 REQUIRED)
+find_package(tf2_ros REQUIRED)
+find_package(tf2_geometry_msgs REQUIRED)
+find_package(visualization_msgs REQUIRED)
+
+# Optional dependencies for full features
+find_package(message_filters QUIET)
+find_package(auto_aim_interfaces QUIET)
+find_package(rm_decision_interfaces QUIET)
+
+set(RM_SERIAL_DRIVER_HAS_AIM 0)
+if(message_filters_FOUND AND auto_aim_interfaces_FOUND)
+  set(RM_SERIAL_DRIVER_HAS_AIM 1)
+endif()
+
+set(RM_SERIAL_DRIVER_HAS_DECISION 0)
+if(rm_decision_interfaces_FOUND)
+  set(RM_SERIAL_DRIVER_HAS_DECISION 1)
+endif()
 
 ###########
 ## Build ##
@@ -30,9 +52,36 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/crc.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  nav_msgs
+target_compile_definitions(${PROJECT_NAME} PUBLIC
+  RM_SERIAL_DRIVER_HAS_AIM=${RM_SERIAL_DRIVER_HAS_AIM}
+  RM_SERIAL_DRIVER_HAS_DECISION=${RM_SERIAL_DRIVER_HAS_DECISION}
 )
+
+ament_target_dependencies(${PROJECT_NAME}
+  rclcpp
+  rclcpp_components
+  serial_driver
+  geometry_msgs
+  std_msgs
+  std_srvs
+  tf2
+  tf2_ros
+  tf2_geometry_msgs
+  visualization_msgs
+)
+
+if(RM_SERIAL_DRIVER_HAS_AIM)
+  ament_target_dependencies(${PROJECT_NAME}
+    message_filters
+    auto_aim_interfaces
+  )
+endif()
+
+if(RM_SERIAL_DRIVER_HAS_DECISION)
+  ament_target_dependencies(${PROJECT_NAME}
+    rm_decision_interfaces
+  )
+endif()
 
 rclcpp_components_register_node(${PROJECT_NAME}
   PLUGIN rm_serial_driver::RMSerialDriver
