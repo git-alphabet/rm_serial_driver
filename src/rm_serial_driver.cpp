@@ -33,6 +33,13 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   
   getParams();
 
+  const bool enable_receive = this->declare_parameter<bool>("enable_receive", true);
+  const bool enable_aim = this->declare_parameter<bool>("enable_aim", true);
+  const bool enable_nav = this->declare_parameter<bool>("enable_nav", true);
+  const auto cmd_vel_topic = this->declare_parameter<std::string>("cmd_vel_topic", "cmd_vel");
+
+  back_result = 0;
+
   // TF broadcaster
   timestamp_offset_ = this->declare_parameter("timestamp_offset", 0.0);
   tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
@@ -61,7 +68,9 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
     serial_driver_->init_port(device_name_, *device_config_);
     if (!serial_driver_->port()->is_open()) {
       serial_driver_->port()->open();
-      receive_thread_ = std::thread(&RMSerialDriver::receiveData, this);
+      if (enable_receive) {
+        receive_thread_ = std::thread(&RMSerialDriver::receiveData, this);
+      }
     }
   } catch (const std::exception & ex) {
     RCLCPP_ERROR(
@@ -80,38 +89,38 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   aiming_point_.color.a = 1.0;
   aiming_point_.lifetime = rclcpp::Duration::from_seconds(0.1);
 
-  // Create Subscription
-  // aim_sub_ = this->create_subscription<auto_aim_interfaces::msg::Target>(
-  //   "/tracker/target", rclcpp::SensorDataQoS(),
-  //   std::bind(&RMSerialDriver::sendArmorData, this, std::placeholders::_1));
-  aim_sub_.subscribe(this, "/tracker/target", rclcpp::SensorDataQoS().get_rmw_qos_profile());
-  aim_time_info_sub_.subscribe(this, "/time_info/aim");
+  if (enable_aim) {
+    // Create Subscription
+    // aim_sub_ = this->create_subscription<auto_aim_interfaces::msg::Target>(
+    //   "/tracker/target", rclcpp::SensorDataQoS(),
+    //   std::bind(&RMSerialDriver::sendArmorData, this, std::placeholders::_1));
+    aim_sub_.subscribe(this, "/tracker/target", rclcpp::SensorDataQoS().get_rmw_qos_profile());
+    aim_time_info_sub_.subscribe(this, "/time_info/aim");
 
+    assist_camera_sub_ = this->create_subscription<std_msgs::msg::Bool>(
+      "/assistant_camera/result", 10,
+      [this](const std_msgs::msg::Bool::SharedPtr msg) {
+        if (msg->data) {
+          back_result = 1;
+          RCLCPP_INFO(this->get_logger(), "Turn Back");
+        } else {
+          back_result = 0;
+          RCLCPP_INFO(this->get_logger(), "back nothing");
+        }
+      });
 
+    aim_sync_ = std::make_unique<AimSync>(aim_syncpolicy(500), aim_sub_, aim_time_info_sub_);
+    aim_sync_->registerCallback(
+      std::bind(&RMSerialDriver::sendArmorData, this, std::placeholders::_1, std::placeholders::_2));
+  }
 
-
-  assist_camera_sub_ = this->create_subscription<std_msgs::msg::Bool>(
-    "/assistant_camera/result", 10,
-    [this](const std_msgs::msg::Bool::SharedPtr msg) {
-      if (msg->data) {
-        back_result = 1;
-        RCLCPP_INFO(this->get_logger(), "Turn Back");
-      } else {
-        back_result = 0;
-        RCLCPP_INFO(this->get_logger(), "back nothing");
-      }
-    });
-
-  // subscribe to cmd_vel topic; default is relative "cmd_vel" so namespace works
-  nav_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
-    this->declare_parameter<std::string>("cmd_vel_topic", "cmd_vel"),
-    rclcpp::SensorDataQoS(),
-    std::bind(&RMSerialDriver::sendNavData, this, std::placeholders::_1));  
-
-
-  aim_sync_ = std::make_unique<AimSync>(aim_syncpolicy(500), aim_sub_, aim_time_info_sub_);
-  aim_sync_->registerCallback(
-    std::bind(&RMSerialDriver::sendArmorData, this, std::placeholders::_1, std::placeholders::_2));
+  if (enable_nav) {
+    // subscribe to cmd_vel topic; default is relative "cmd_vel" so namespace works
+    nav_sub_ = this->create_subscription<geometry_msgs::msg::Twist>(
+      cmd_vel_topic,
+      rclcpp::SensorDataQoS(),
+      std::bind(&RMSerialDriver::sendNavData, this, std::placeholders::_1));
+  }
   
 }    
 

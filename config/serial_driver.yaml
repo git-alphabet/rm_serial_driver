@@ -6,3 +6,9 @@
     parity: none
     stop_bits: "1"
 
+    # nav-only testing
+    cmd_vel_topic: cmd_vel
+    enable_nav: true
+    enable_receive: false
+    enable_aim: false
+
